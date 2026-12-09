@@ -1,0 +1,85 @@
+# Question pipeline: web page, pipeline API, run service and its database.
+#   make up      -> http://localhost:8082  (PORT=... to change)
+#   make down
+# Horizon (the AI task board) runs the same four containers as its HARE app,
+# with the same names, so frontend/nginx.conf works in both.
+name: question-pipeline
+
+services:
+  hare-pipeline:
+    build: .
+    image: question-pipeline-api
+    env_file: .env          # GEMINI_API_KEY (or ANTHROPIC_API_KEY)
+    read_only: true         # requests read and write no files; nothing can be stored
+    expose:
+      - "8000"              # reachable by the other containers only
+    # healthcheck: defined in the Dockerfile (GET /health)
+    restart: unless-stopped
+
+  # HARE's database (runs/store.py): the question mails, runs, every answer and the corrections.
+  # On Azure: Azure Database for PostgreSQL, with DATABASE_URL pointing at it.
+  hare-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: hare
+      POSTGRES_USER: hare
+      POSTGRES_PASSWORD: ${HARE_DB_PASSWORD:-hare}   # from .env; set your own
+    volumes: ["hare-db-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "hare", "-d", "hare"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  # Keeps the runs (runs/), in hare-db. Standalone it has no Horizon and no mailbox,
+  # so /runs stays empty; inside Horizon the mail handler hands it the questions.
+  hare-runs:
+    build: .
+    image: question-pipeline-api
+    entrypoint: ["python", "-m", "runs"]
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8005"
+      DATABASE_URL: postgresql://hare:${HARE_DB_PASSWORD:-hare}@hare-db:5432/hare
+      PIPELINE_URL: http://hare-pipeline:8000
+      PUBLIC_URL: http://localhost:${PORT:-8082}
+    read_only: true         # stores nothing itself: everything is in hare-db
+    depends_on:
+      hare-pipeline:
+        condition: service_healthy
+      hare-db:
+        condition: service_healthy
+    expose:
+      - "8005"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8005/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+
+  hare-web:
+    build: ./frontend
+    image: question-pipeline-web
+    ports:
+      - "${PORT:-8082}:8080"   # 8080 is HIRO's page on this machine, 8081 HIPPO's
+    depends_on:   # restart: nginx keeps the addresses it found at start, so restart it with them
+      hare-pipeline:
+        condition: service_healthy
+        restart: true
+      hare-runs:
+        condition: service_healthy
+        restart: true
+    read_only: true
+    tmpfs:
+      - /tmp                # nginx scratch space (pid, temp files), in memory
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+volumes:
+  hare-db-data:

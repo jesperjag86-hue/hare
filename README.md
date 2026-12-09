@@ -1,0 +1,63 @@
+# HARE: answers customers' coverage questions
+
+A customer mails "Am I covered if…?". HARE finds the customer's policy by the sender's address, decides whether it is covered (yes, partly, no or unclear), cites the clauses it rests on, and drafts a reply in the customer's language. An employee checks the answer, edits the reply and presses **Send the reply**. HARE never answers a customer by itself.
+
+Inside Horizon (the AI task board) the mail handler hands every question mail to HARE, and each one gets a card on the board that moves from Staging to Ready; the card links to its page here. Standalone, the page lets you try questions by hand.
+
+The project has the same layout as the hiro and hippo projects next to it.
+
+## Quick start
+
+```bash
+cp .env.example .env              # set GEMINI_API_KEY (free key from aistudio.google.com/apikey)
+make up                           # web page, pipeline API, run service and database -> http://localhost:8082
+```
+
+Without Docker:
+
+```bash
+uv sync
+uv run python -m dummy_data       # 9 sample question mails with answer files in .data/
+uv run python main.py             # answer them all; prints the accuracy against the answer files
+make dev-api                      # the pipeline API on :8030
+make dev-web                      # the web page on :5182
+make test                         # Python and web page tests (no API calls)
+```
+
+`make` lists every command.
+
+## How a question is answered
+
+The pipeline (`main.py`, steps in `pipeline/nodes/`, settings in `hyperparams.py`):
+
+| Step | What it does | LLM |
+|---|---|---|
+| `parse` | the mail (From, Subject, a blank line, the customer's words) -> sender, address, subject, question | no |
+| `policy` | the customer's policy, looked up by the sender's address in the register (`PolicyParams.register`; `demo` is `dummy_data/register.py`) | no |
+| `answer` | covered (yes, partly, no, unclear), the clauses, the deductible, a draft reply, and what an employee must check | Gemini by default; `anthropic` (Claude) or `rules` (no AI) |
+| `check` | every clause cited is a clause of the customer's policy; a "yes" or "partly" cites at least one; there is a reply | no |
+
+Every step's result is cached by its settings and its input (`.cache/`), so changing a prompt only runs the answer step again. A CLI run writes each step's output per mail to `.run/<time>/`, with `summary.md` and the accuracy against the answer files (`<name>.json` next to each mail).
+
+`provider = "rules"` in `AnswerParams` answers without AI: the clause whose topic matches words in the question. The tests use it, and it is the way to run a demo without an API key.
+
+## The pieces
+
+| Part | Where | Docker service |
+|---|---|---|
+| Pipeline API: `POST /questions` (the mail as `text/plain`), stateless and read-only | `pipeline/server.py` | `hare-pipeline` |
+| Run service: the mail handler's `POST /inbox`, the runs, Horizon's cards, the web page's API | `runs/` | `hare-runs` |
+| Database: every question mail, run, answer and correction (PostgreSQL; SQLite locally) | `runs/store.py` | `hare-db` |
+| Web page: try a question (`/`), the questions (`/runs`), one question (`/runs/<id>`) | `frontend/` | `hare-web` |
+
+On a question's page the employee sees the customer's mail, the verdict, the clauses and the policy's other clauses, and the reply in an editor. **Save the draft** keeps an edit; **Send the reply** saves the edit and marks the reply as sent, and Horizon moves the card to Completed. **Correct the answer** changes the verdict, the clauses or the deductible, and the answer is checked again. Every edit is kept with who made it; `/runs` shows per field how often employees changed what HARE wrote.
+
+Sending stores the reply as sent; the mail itself is sent from Outlook until HARE sends through Microsoft Graph (see `PLAN.md`).
+
+## Inside Horizon
+
+Horizon builds and starts the four containers from this folder (`HARE_PROJECT_DIR`, default `../hare` next to horizon), with the same names as in `compose.yaml`. The page is at http://localhost:8005; the database at `127.0.0.1:5435` (`make hare-db` in horizon). The mail handler hands questions to `http://hare-runs:8005/inbox` with `INBOX_TOKEN`; the run service reports to Horizon with HARE's API key. The pipeline's keys come from this project's `.env`.
+
+## What is still open
+
+See `PLAN.md`: looking policies up in HIPPO instead of the demo register (HIPPO does not yet keep the customer's address or the clause texts), sending the reply through Microsoft Graph, and handing questions that are really claims or change requests to HAVEN or HERMES.
