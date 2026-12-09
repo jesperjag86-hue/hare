@@ -74,7 +74,9 @@ Sending stores the reply as sent; the mail itself is sent from Outlook until HAR
 
 ## Inside Horizon
 
-Horizon builds and starts the four containers from this folder (`HARE_PROJECT_DIR`, default `../hare` next to horizon), with the same names as in `compose.yaml`. The page is at http://localhost:8005; the database at `127.0.0.1:5435` (`make hare-db` in horizon). The mail handler hands questions to `http://hare-runs:8005/inbox` with `INBOX_TOKEN`; the run service reports to Horizon with HARE's API key. The pipeline's keys come from this project's `.env`.
+Horizon builds and starts the four containers from this folder (`HARE_PROJECT_DIR`, default `../hare` next to horizon), with the same names as in `compose.yaml`. The page is at http://localhost:8005. The mail handler hands questions to `http://hare-runs:8005/inbox` with `INBOX_TOKEN`; the run service reports to Horizon with HARE's API key. The pipeline's keys come from this project's `.env`.
+
+**Inside Horizon, the tables are in Horizon's one database**: database `horizon`, schema `hare`, with the login `hare` (password `HARE_DB_PASSWORD` in this project's `deploy/docker/.env`), which owns only that schema and starts there. Look them up with `make hare-db` in horizon, or `make db` there for every app's schema; Horizon's README, "The database", has the picture. Run on its own (`make up` here), the app keeps its own small database.
 
 ## What is still open
 
