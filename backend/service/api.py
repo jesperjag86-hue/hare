@@ -31,14 +31,16 @@ from typing import Any
 from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.responses import Response
 
-from .flow import build_flow
-from .horizon import Horizon, Send, urllib_send
-from .multipart import parse_form
-from .reading import PipelineClient, Read
-from .review import CorrectionError, Review
-from .settings import RunServiceSettings
-from .store import RunStore
-from .worker import Worker
+from service.flow import build_flow
+from integrations.horizon import Horizon, Send, urllib_send
+from service.multipart import parse_form
+from integrations.pipeline import PipelineClient, Read
+from questions.review import CorrectionError, Review
+from service.settings import RunServiceSettings
+from service.web import add_web
+from database import RunStore
+from integrations.documents import document_store
+from service.worker import Worker
 
 
 def is_text_mail(data: bytes) -> bool:
@@ -65,7 +67,8 @@ def create_service(
     start_worker: bool = True,
 ) -> FastAPI:
     log = logging.getLogger("hare.runs")
-    store = RunStore(settings.database())
+    store = RunStore(settings.database(), documents=document_store(settings.documents_url),
+                     migrate=settings.migrate_on_start)
     review = Review(store)
     horizon = Horizon(store, settings, send)
     worker = Worker(settings, store, horizon, read or PipelineClient(settings))
@@ -255,4 +258,7 @@ def create_service(
             "paused": worker.paused,
         }
 
+    # Last: the web page and the pipeline's API catch whatever no route above answered.
+    add_web(api, web_dir=settings.web_dir, pipeline_url=settings.pipeline_url,
+            timeout=settings.pipeline_timeout, max_body_mb=2)  # a question mail of up to max_mail_mb
     return api

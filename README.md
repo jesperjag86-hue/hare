@@ -13,7 +13,9 @@ Like Horizon's: one folder per part, and only what you edit most in the root.
 ```
 README.md  Makefile  CLAUDE.md
 hyperparams.py      every setting of the pipeline (models, prompts, rules): edit here
-backend/            the Python: main.py (the graph), pipeline/, runs/ (the run service), dummy_data/, tests/,
+backend/            the Python: main.py (the graph), pipeline/, dummy_data/, tests/,
+                      service/ (the API and background loop), integrations/ (Horizon, the pipeline API),
+                      questions/ (corrections, storing), database/ (tables, revisions, the documents, the run_results view, the queries),
                     pyproject.toml, Dockerfile (built from the root: docker build -f backend/Dockerfile .)
 frontend/           the web page
 deploy/docker/      compose.yaml, and .env with the keys (copy .env.example)
@@ -64,13 +66,15 @@ Every step's result is cached by its settings and its input (`.cache/`), so chan
 | Part | Where | Docker service |
 |---|---|---|
 | Pipeline API: `POST /questions` (the mail as `text/plain`), stateless and read-only | `pipeline/server.py` | `hare-pipeline` |
-| Run service: the mail handler's `POST /inbox`, the runs, Horizon's cards, the web page's API | `runs/` | `hare-runs` |
-| Database: every question mail, run, answer and correction (PostgreSQL; SQLite locally) | `runs/store.py` | `hare-db` |
-| Web page: try a question (`/`), the questions (`/runs`), one question (`/runs/<id>`) | `frontend/` | `hare-web` |
+| Run service: the mail handler's `POST /inbox`, the runs, Horizon's cards, the web page's API | `backend/service/` (with `integrations/`, `questions/`, `database/`); also serves the web page (`service/web.py`) | `hare-runs` |
+| Database: every question mail, run, answer and correction (PostgreSQL; SQLite locally) | `database/` (revisions: `database/alembic/`; the question mails: the volume `hare-documents`) | `hare-db`, before the service `hare-migrate` |
+| Web page: try a question (`/`), the questions (`/runs`), one question (`/runs/<id>`) | `frontend/` | served by `hare-runs` |
 
 On a question's page the employee sees the customer's mail, the verdict, the clauses and the policy's other clauses, and the reply in an editor. **Save the draft** keeps an edit; **Send the reply** saves the edit and marks the reply as sent, and Horizon moves the card to Completed. **Correct the answer** changes the verdict, the clauses or the deductible, and the answer is checked again. Every edit is kept with who made it; `/runs` shows per field how often employees changed what HARE wrote.
 
 Sending stores the reply as sent; the mail itself is sent from Outlook until HARE sends through Microsoft Graph (see `PLAN.md`).
+
+**Changing the tables: Alembic.** Every change is a revision in `backend/database/alembic/versions/` (`0001_baseline`: the tables as they were in December 2026; `0002`: documents outside the database). `python -m database upgrade` brings a database to the latest revision and rebuilds the `run_results` view; in Docker the one-shot `hare-migrate` runs it before the service, which then refuses an older database (`MIGRATE_ON_START=false`); locally and in the tests the service upgrades on start. **The documents are not in the database** when `DOCUMENTS_URL` is set (Docker: the volume `hare-documents`; Azure: Blob Storage); `DOCUMENT_RETENTION_DAYS` removes a stored run's document that many days after it was stored, keeping the run and its reads (0: kept).
 
 ## Inside Horizon
 

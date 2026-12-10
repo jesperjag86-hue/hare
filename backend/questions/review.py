@@ -1,6 +1,6 @@
 """What HARE and the employee do with an answered question, before and when sending:
 
-- corrections (runs/corrections.py): the employee edits the draft reply, or corrects the
+- corrections (questions/corrections.py): the employee edits the draft reply, or corrects the
   verdict, the clauses or the deductible; the page, the card's line on Horizon's board and
   the stored reply then use the corrected values;
 - sending: the employee presses "Send the reply"; the reply as corrected is stored with
@@ -14,9 +14,9 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Any
 
-from .corrections import CorrectionError, CorrectionRules, apply_corrections, check_field, parse_value
-from .reading import answer_line, needs_check, ready_line
-from .store import Run, RunStore
+from questions.corrections import CorrectionError, CorrectionRules, apply_corrections, check_field, parse_value
+from integrations.pipeline import answer_line, needs_check, ready_line
+from database import Run, RunStore
 
 
 @dataclass(frozen=True)

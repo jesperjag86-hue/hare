@@ -1,7 +1,7 @@
 """Corrections: an employee edits the draft reply, or corrects the answer, before sending.
 
 A correction never changes a read (the reads are kept as they were); it is its own row in
-HARE's database (runs/store.py, table corrections) for one run and one read, and the
+HARE's database (database/, table corrections) for one run and one read, and the
 values shown and stored are the read's values with the corrections on top. Read again
 starts from a new read, so earlier corrections no longer apply to it. Every correction
 is kept, with who made it and when, which gives accuracy numbers per field: how often

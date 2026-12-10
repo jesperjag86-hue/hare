@@ -1,4 +1,4 @@
-"""The run service (runs/): HARE inside Horizon. A fake pipeline and a fake Horizon:
+"""The service (service/, with database/ and integrations/): HARE inside Horizon. A fake pipeline and a fake Horizon:
 no API is called, nothing leaves the test."""
 
 from __future__ import annotations
@@ -10,10 +10,10 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from runs.horizon import HttpAnswer
-from runs.reading import PipelineDown, ReadFailed, result_line
-from runs.service import create_service
-from runs.settings import RunServiceSettings
+from integrations.horizon import HttpAnswer
+from integrations.pipeline import PipelineDown, ReadFailed, result_line
+from service.api import create_service
+from service.settings import RunServiceSettings
 
 MAIL = b"From: Mette Larsen <mette.larsen@kunde.test>\nSubject: Am I covered?\n\nMy washing machine leaked.\n"
 READY = "Mette Larsen: covered (§4.2 Water damage). Draft reply ready to check and send."

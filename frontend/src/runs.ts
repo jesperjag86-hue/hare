@@ -1,4 +1,4 @@
-// Runs: the questions HARE keeps (the run service, runs/ in this project). Inside
+// Runs: the questions HARE keeps (the service, backend/service/ in this project). Inside
 // Horizon each card on the board links to /runs/<run id>. nginx sends /api/runs,
 // /api/info and /api/accuracy to the run service (frontend/nginx.conf). No login.
 
@@ -34,7 +34,7 @@ export interface Read {
   error: string | null;
 }
 
-/** A value an employee corrected (runs/corrections.py): the reply, the verdict, ... */
+/** A value an employee corrected (questions/corrections.py): the reply, the verdict, ... */
 export interface Correction {
   read_number: number;
   field: string;
